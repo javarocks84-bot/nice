@@ -1,0 +1,25 @@
+public class Softmax {
+	public static float getMax(float[] a) {
+        float max = a[0];
+        for(int i = 0; i < a.length; i++) {
+            if(a[i] > max) {
+                max = a[i];
+            }
+        }
+        return max;
+    }
+
+    public static float[] softmax(float[] logits) {
+        float max = getMax(logits);
+        float sum = 0;
+        float[] newArray = new float[logits.length];
+        for(int i = 0; i < logits.length; i++) {
+            newArray[i] = (float) Math.exp(logits[i] - max);
+            sum += newArray[i];
+        }
+        for(int i = 0; i < logits.length; i++) {
+            newArray[i] /= sum;
+        }
+        return newArray;
+    }
+}
