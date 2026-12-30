@@ -1,0 +1,18 @@
+String text = Files.readString(Path.of("shakespear.txt"));
+		TreeMap <Character, Integer> charToIds = new TreeMap<>();
+		for(int i = 0; i < text.length(); i++) {
+			charToIds.put(text.charAt(i), 0);
+		}
+		int V  = charToIds.size();
+		char[] idToChar = new char[V];
+		int id = 0;
+		for(char c : charToIds.keySet()) {
+			charToIds.put(c, id);
+			idToChar[id] = c;
+			id++;
+		}
+		
+		int[] data = new int[text.length()];
+		for(int i = 0; i < text.length(); i++) {
+			data[i] = charToIds.get(text.charAt(i));
+		}
