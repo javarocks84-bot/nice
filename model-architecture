@@ -1,0 +1,161 @@
+package slop;
+import static slop.MathUtil.*;
+import java.util.Random;
+
+public class Model {
+	//declare the fields
+    int V, k, d, H;
+    float[][] C, W1, W2;
+    float[] b1, b2;
+    float[] x, h, probs, db1, db2;
+    float[][] dC, dW1,dW2;
+    
+    
+    //construct the fields and uses randomMatrix to fill in initial, random values for C, W1 and W2
+    Model(int V, int k, int d, int H, Random r) {
+        this.V = V; this.k = k; this.d = d; this.H = H;
+        C  = randomMatrix(V, d, 0.1f, r);
+        W1 = randomMatrix(H, k * d, (float) (1.0 / Math.sqrt(k * d)), r);
+        b1 = new float[H];
+        W2 = randomMatrix(V, H, 0.01f, r);
+        b2 = new float[V];
+        dC  = new float[V][d];
+        dW1 = new float[H][k * d];
+        db1 = new float[H];
+        dW2 = new float[V][H];
+        db2 = new float[V];
+
+    }
+    
+    /**
+     * pre: rows, cols, scale > 0; r != null
+     * @param rows the number of rows in the matrix
+     * @param cols the number of columns in the matrix
+     * @param scale the scale of how large the initial values should be (adjusted using a nextGaussian)
+     * @param rng the random instance to produce values
+     * @return the randomized matrix
+     */
+    static float[][] randomMatrix(int rows, int cols, float scale, Random r) {
+        float[][] m = new float[rows][cols];
+        for (int i = 0; i < rows; i++)
+            for (int j = 0; j < cols; j++)
+                m[i][j] = (float) (r.nextGaussian() * scale);
+        return m;
+    }
+    /**
+     * pre: context != null, context.length >  0
+     * @param context the array of ids that are stitched together for the embedding layer
+     * @return an array of probabilities
+     */
+    float[] forward(int[] context) {
+        x = new float[k * d];
+        //takes in the context and creates the embedding layer
+        for (int i = 0; i < k; i++) {
+            for(int j = 0; j < d; j++) {
+            	x[i * d + j] = C[context[i]][j];  
+            }
+        }
+        
+        float[] w1x = matVec(W1, x);
+        h = new float[H];
+        //squashes the preactivation using tanh activation to get the hidden layer outputs
+        for (int i = 0; i < H; i++) {
+            h[i] = (float) Math.tanh(w1x[i] + b1[i]);
+        }
+        float[] logits = matVec(W2, h);
+        for (int i = 0; i < V; i++) {
+            logits[i] += b2[i];
+        }
+        //softmaxes the logits and returns an array of probabilities 
+        probs = softmax(logits);
+        return probs;
+    }
+   /**
+    * pre: context != 0, context.length > 0, target >= 0, target < V
+    * post: dC, dW1, db1, dW2 and db2 are all filled in 
+    * @param context the array of ids that are stitched together for the embedding layer
+    * @param target the target id of the next word being predicted
+    */
+   void backward(int[] context, int target) {
+    	float[] dZ = new float[V];
+    	//computes the slope of the loss caused by the logits
+    	for(int i = 0; i < dZ.length; i++) {
+    		if(i == target) {
+    			dZ[i] = probs[i] - 1;
+    		} else {
+    			dZ[i] = probs[i] - 0;
+    		}
+    	}
+    	//computes the slope of loss caused by the output layer
+    	for (int i = 0; i < V; i++) {
+    	    db2[i] = dZ[i];
+    	    for (int j = 0; j < H; j++) {
+    	      dW2[i][j] = dZ[i] * h[j];
+    	       }
+    	  }
+    	float[] dh = new float[H];
+    	for (int j = 0; j < H; j++) {
+    	    for (int i = 0; i < V; i++) {
+    	        dh[j] += W2[i][j] * dZ[i];
+    	    }
+    	}
+    	float[] da = new float[H];
+    	//computes the slope of loss caused by the pre-squash activation output and activation bias
+    	for (int j = 0; j < H; j++) {
+    	    da[j] = dh[j] * (1 - h[j] * h[j]);
+    	    db1[j] = da[j];
+    	}
+    	//computes the slope of loss caused by the activation weights
+    	for (int i = 0; i < H; i++) {
+    	    for (int j = 0; j < k * d; j++) {
+    	        dW1[i][j] = da[i] * x[j];
+    	    }
+    	}
+    	float[] dx = new float[k * d];
+    	//computes the slope of loss caused by the embedded input vector
+    	for (int i = 0; i < k * d; i++) {
+    	    for (int j = 0; j < H; j++) {
+    	        dx[i] += W1[j][i] * da[j];
+    	    }
+    	}
+    	//resets the slope of the embedding table
+    	for (int i = 0; i < V; i++) {
+    	    for (int j = 0; j < d; j++) {
+    	        dC[i][j] = 0;
+    	    }
+    	}
+    	//computes the slope of the loss caused by the embedding table
+    	for (int i = 0; i < k; i++) {
+    	    for (int j = 0; j < d; j++) {
+    	        dC[context[i]][j] += dx[i * d + j];
+    	    }
+    	}
+    }
+   
+   /**
+    * pre: learningRate > 0 && learningRate <= 0.1f, backward() has computed the gradients
+    * post: C, W1, b1, W2, b2 are all updated from the gradient
+    * @param learningRate is the scaling rate to adjust how much values change based on the gradients
+    */
+   void update(float learningRate) {
+	   for(int i = 0; i < V; i++) {
+		   for(int j = 0; j < d; j++) {
+			   C[i][j] -= learningRate * dC[i][j];
+		   }
+	   }
+	   
+	   for(int i = 0; i < H; i++) {
+		   b1[i] -= learningRate * db1[i];
+		   for(int j = 0; j < k * d; j++) {
+			   W1[i][j] -= learningRate * dW1[i][j];
+		   }
+	   }
+	   for(int i = 0; i < V; i++) {
+		   b2[i] -= learningRate * db2[i];
+		   for(int j = 0; j < H; j++) {
+			   W2[i][j] -= learningRate * dW2[i][j];
+		   }
+	   }
+   }
+   
+}
