@@ -1,0 +1,58 @@
+package slop;
+
+public class MathUtil {
+	
+	/**
+	 * pre: a != null & a.length > 0
+	 * post: the returned element is greater then or equal to all other elements in a
+	 * @param a the array containing the elements
+	 * @return the largest element in a
+	 */
+	public static float getMax(float[] a) {
+        float max = a[0];
+        for(int i = 0; i < a.length; i++) {
+            if(a[i] > max) {
+                max = a[i];
+            }
+        }
+        return max;
+    }
+	/**
+	 * pre: logits != null & logits.length > 0 
+	 * post: an array is returned where all elements are between 0.0 and 1.0 and sum to 1.0
+	 * @param logits the incoming array of logits 
+	 * @return an array of the softmax probabilities that add up to 1.0
+	 */
+    public static float[] softmax(float[] logits) {
+        float max = getMax(logits);
+        float sum = 0;
+        float[] newArray = new float[logits.length];
+        for(int i = 0; i < logits.length; i++) {
+            newArray[i] = (float) Math.exp(logits[i] - max);
+            sum += newArray[i];
+        }
+        for(int i = 0; i < logits.length; i++) {
+            newArray[i] /= sum;
+        }
+        return newArray;
+    }
+    
+    /**
+     * pre: both m and v != null & m.length and v.length > 0
+     * post: vector of size v.length is returned
+     * @param m the incoming matrix to apply the transformation
+     * @param v the incoming vector to be transformed
+     * @return the tranformed vector
+     */
+    public static float[] matVec(float[][] m, float[] v) {
+        float[] nextVector = new float[m.length];
+        for(int i = 0; i < m.length; i++) {
+            for(int j = 0; j < m[0].length; j++) {
+                nextVector[i] += m[i][j] * v[j];
+            }
+        }
+        return nextVector;
+    }
+
+}
+
